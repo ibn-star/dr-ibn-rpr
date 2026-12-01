@@ -82,7 +82,7 @@ textarea.out{min-height:240px;font:13px/1.4 ui-monospace,Menlo,monospace}
 <div id="gate" hidden><div class="in"><h1>Dr IBN RPR – abonnement requis</h1><p id="gtxt"></p><label class="f">Code d’activation<input type="text" id="gcode" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="bar"><button class="b p" id="gok">Activer</button><button class="b" id="gbk">Sauvegarder mes données</button></div><p class="note" id="gmsg"></p></div></div>
 <script>
 const SECS=[
-["Identité",[["nom","Initiales (nom, prénom)","t",2],["age","Âge","t",1],["jours","Jours d’hospitalisation","t",1]]],
+["Identité",[["nom","Initiales (2 à 3 lettres)","t",2],["age","Âge","t",1],["jours","Jours d’hospitalisation","t",1]]],
 ["ATCD · Diagnostics",[["atcd","ATCD","a",2],["allergies","Allergies","t",2],["dc","DC (diagnostics)","a",2],["poids","Poids (kg)","t",2]]],
 ["Problèmes posés par le patient",[["prob","Problèmes posés par le patient","a",2]]],
 ["Dispositifs (date de pose)",[["vvc","VVC","t",1],["su","SU","t",1],["sng","SNG","t",1],["iot","IOT / TC","t",1]]],
@@ -127,12 +127,14 @@ temp:["36,5","37","37,5","38","38,5","39","40"],
 bact:["Hémoculture négative","Hémoculture positive","ECBU","Prélèvement trachéal","Culture de plaie","Antibiogramme en attente"],
 vide:[]};
 const NOLEARN=["nom","age","jours","date","poids"];
-const KEY="fiche-rea-v1";
+const KEY="fiche-rea-v1",MAXB=20;
+function addBed(){if(S.b.length>=MAXB){toast("Maximum : "+MAXB+" lits.");return}S.b.push({});cur=S.b.length-1;view="bed";save();render()}
 let S={m:{date:new Date().toISOString().slice(0,10),perm:false,garde:false,med:"",ide:""},b:Array.from({length:10},()=>({}))};
 let cur=0,view="bed";
-try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&o.b&&o.b.length===10)S=o}}catch(e){}
+try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&o.b&&Array.isArray(o.b)&&o.b.length>=10&&o.b.length<=30)S=o}}catch(e){}
 if(!S.h)S.h=[];if(!S.l)S.l={};
 const fixAc=a=>a.forEach(b=>{if(b&&typeof b.ac==="boolean")delete b.ac});fixAc(S.b);S.h.forEach(e=>fixAc(e.b||[]));
+const fixNom=a=>a.forEach(b=>{if(b&&typeof b.nom==="string")b.nom=b.nom.replace(/[^A-Za-zÀ-ÿ]/g,"").toUpperCase().slice(0,3)});fixNom(S.b);S.h.forEach(e=>fixNom(e.b||[]));
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const $=id=>document.getElementById(id);
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
@@ -145,7 +147,8 @@ function field(d,obj,onch){
     const tag=t==="a"?`<textarea>${esc(v||"")}</textarea>`:t==="s"?`<select>${(d[4]||["","Amélioration","Stable","Aggravation"]).map(o=>`<option ${v===o?"selected":""}>${o}</option>`).join("")}</select>`:`<input type="text" value="${esc(v||"")}" autocomplete="off">`;
     wrap.innerHTML=`<label class="f">${esc(l)}${tag}</label>`;
     const el=wrap.querySelector(t==="a"?"textarea":t==="s"?"select":"input");
-    el.oninput=el.onchange=e=>{obj[k]=e.target.value;onch(k)};
+    if(k==="nom"){el.maxLength=3;el.placeholder="ex. KA";el.setAttribute("autocapitalize","characters");el.setAttribute("autocorrect","off")}
+    el.oninput=el.onchange=e=>{if(k==="nom"){const c=e.target.value.replace(/[^A-Za-zÀ-ÿ]/g,"").toUpperCase().slice(0,3);if(c!==e.target.value)e.target.value=c}obj[k]=e.target.value;onch(k)};
     if(t!=="s"&&k!=="date"){
       el.addEventListener("input",()=>sug(wrap,el,k,t));
       el.addEventListener("focus",()=>sug(wrap,el,k,t));
@@ -184,7 +187,8 @@ function nav(){const n=$("nav");n.innerHTML="";
     c.className="chip"+(view==="bed"&&i===cur?" on":"")+(b.libre?" libre":"");
     c.innerHTML=`<b>${i+1}</b><i class="${ev}"></i><small>${esc(b.libre?"libre":(b.nom||"—"))}</small>`;
     c.onclick=()=>{cur=i;view="bed";render()};n.appendChild(c)});
-  const a=document.createElement("button");a.className="chip"+(view==="all"?" on":"");a.innerHTML="<b>Vue</b><small>10 lits</small>";a.onclick=()=>{view="all";render()};n.appendChild(a);
+  const ad=document.createElement("button");ad.className="chip";ad.innerHTML="<b>+</b><small>lit</small>";ad.onclick=addBed;n.appendChild(ad);
+  const a=document.createElement("button");a.className="chip"+(view==="all"?" on":"");a.innerHTML="<b>Vue</b><small>"+S.b.length+" lits</small>";a.onclick=()=>{view="all";render()};n.appendChild(a);
   const r=document.createElement("button");r.className="chip"+(view==="txt"?" on":"");r.innerHTML="<b>Récap</b><small>texte</small>";r.onclick=()=>{view="txt";render()};n.appendChild(r);const h=document.createElement("button");h.className="chip"+(view==="hist"?" on":"");h.innerHTML="<b>Histo</b><small>"+S.h.length+" jours</small>";h.onclick=()=>{view="hist";hi=null;render()};n.appendChild(h)}
 let armed=false;
 function render(){if(rec){try{rec.stop()}catch(e){}}nav();const v=$("view");v.innerHTML="";v.className="";
@@ -197,7 +201,10 @@ function bed(v){const b=S.b[cur];v.className=b.libre?"lib":"";
   const bar=document.createElement("div");bar.className="bar";
   const x=document.createElement("button");x.className="b d";x.textContent="Vider ce lit";
   x.onclick=()=>{if(!x.dataset.a){x.dataset.a=1;x.textContent="Confirmer : vider le lit "+(cur+1);setTimeout(()=>{x.dataset.a="";x.textContent="Vider ce lit"},3500)}else{S.b[cur]={};save();render()}};
-  bar.appendChild(x);v.appendChild(bar)}
+  bar.appendChild(x);
+  if(S.b.length>10&&cur===S.b.length-1){const r=document.createElement("button");r.className="b d";r.textContent="Retirer le lit "+(cur+1);
+    r.onclick=()=>{if(!r.dataset.a){r.dataset.a=1;r.textContent="Confirmer : retirer le lit "+(cur+1);setTimeout(()=>{r.dataset.a="";r.textContent="Retirer le lit "+(cur+1)},3500)}else{S.b.pop();cur=S.b.length-1;save();render()}};bar.appendChild(r)}
+  v.appendChild(bar)}
 function all(v){const w=document.createElement("div");w.className="card";
   S.b.forEach((b,i)=>{const r=document.createElement("div");r.className="row"+(b.libre?" libre":"");
     const ev=b.evol?`<span class="tag">${esc(b.evol)}</span>`:"";
@@ -206,7 +213,7 @@ function all(v){const w=document.createElement("div");w.className="card";
   v.appendChild(w);
   const bar=document.createElement("div");bar.className="bar";
   const n=document.createElement("button");n.className="b d";n.textContent="Nouvelle journée (tout effacer)";
-  n.onclick=()=>{if(!n.dataset.a){n.dataset.a=1;n.textContent="Confirmer : tout effacer";setTimeout(()=>{n.dataset.a="";n.textContent="Nouvelle journée (tout effacer)"},3500)}else{archive();S.b=Array.from({length:10},()=>({}));S.m.perm=S.m.garde=false;S.m.date=new Date().toISOString().slice(0,10);save();day();render()}};
+  n.onclick=()=>{if(!n.dataset.a){n.dataset.a=1;n.textContent="Confirmer : tout effacer";setTimeout(()=>{n.dataset.a="";n.textContent="Nouvelle journée (tout effacer)"},3500)}else{archive();S.b=S.b.map(()=>({}));S.m.perm=S.m.garde=false;S.m.date=new Date().toISOString().slice(0,10);save();day();render()}};
   const ar=document.createElement("button");ar.className="b";ar.textContent="Archiver la journée";ar.onclick=()=>{ar.textContent=archive()?"Archivée ✓":"Rien à archiver";nav()};const pr=document.createElement("button");pr.className="b p";pr.textContent="Aperçu / Imprimer la fiche";pr.onclick=()=>{view="fiche";render()};bar.append(pr,ar,n);v.appendChild(bar)}
 function recap(sn){sn=sn||S;const m=sn.m;let o=`PASSATION RÉANIMATION – ${m.date}${m.perm?" – Permanence":""}${m.garde?" – Garde":""}\nMédecin : ${m.med||"—"} | IDE : ${m.ide||"—"}\n`;
   sn.b.forEach((b,i)=>{o+=`\n=== LIT ${i+1} ===\n`;if(b.libre){o+="Lit libre\n";return}
@@ -235,7 +242,7 @@ function sheetPages(){
  const col=i=>{const b=S.b[i];return `<div class="sc"><i class="wm">${i+1}</i>`+(b.libre?'<div class="sr"><b>LIT LIBRE</b></div>':SECS.map(([t,fs])=>sec(t,fs,b)).join(""))+"</div>"};
  const m=S.m,band=`<div class="sb">DATE : ${esc(m.date)} &nbsp;&nbsp; PERMANENCE ${m.perm?"☑":"☐"} &nbsp; GARDE ${m.garde?"☑":"☐"} &nbsp;&nbsp; MÉDECIN : ${esc(m.med)} &nbsp;&nbsp; IDE : ${esc(m.ide)}</div>`;
  const pg=a=>`<div class="sp">${band}<div class="sg">${a.map(col).join("")}</div></div>`;
- return pg([0,1,2,3,4])+pg([5,6,7,8,9])}
+ let o="";for(let i=0;i<S.b.length;i+=5)o+=pg(S.b.map((_,k)=>k).slice(i,i+5));return o}
 function sheet(){$("sheet").innerHTML=sheetPages()}
 function doPrint(){sheet();try{window.print()}catch(e){alert("Impression indisponible ici : ouvrez la page dans le navigateur.")}}
 window.addEventListener("beforeprint",sheet);
@@ -286,9 +293,9 @@ function backup(){dl(`sauvegarde-fiche-rea-${new Date().toISOString().slice(0,10
 $("bkx").onclick=backup;$("gbk").onclick=backup;
 $("bki").onclick=()=>$("bkf").click();
 $("bkf").onchange=async e=>{const f=e.target.files[0];if(!f)return;
-  try{const o=JSON.parse(await f.text());if(!o||!o.b||o.b.length!==10)throw 0;
+  try{const o=JSON.parse(await f.text());if(!o||!o.b||!Array.isArray(o.b)||o.b.length<10||o.b.length>30)throw 0;
     if(!confirm("Remplacer les données actuelles par cette sauvegarde ?"))return;
-    S=o;if(!S.h)S.h=[];if(!S.l)S.l={};save();day();render()}catch(x){alert("Fichier de sauvegarde invalide.")}
+    S=o;if(!S.h)S.h=[];if(!S.l)S.l={};fixNom(S.b);S.h.forEach(e=>fixNom(e.b||[]));save();day();render()}catch(x){alert("Fichier de sauvegarde invalide.")}
   e.target.value=""};
 /* ===== Application installable + mises à jour ===== */
 if("serviceWorker" in navigator){addEventListener("load",()=>{
