@@ -47,7 +47,7 @@ button.b.d{color:var(--bad)}
 .row b{font-size:17px}.row span{color:var(--mut);font-size:13px}
 .row.libre{opacity:.5}
 .tag{font-size:11px;border-radius:6px;padding:2px 6px;background:var(--band)}
-textarea.out{min-height:240px;font:13px/1.4 ui-monospace,Menlo,monospace}
+textarea.out{min-height:240px;overflow:hidden;resize:none;font:13px/1.45 ui-monospace,Menlo,monospace}
 .note{font-size:12px;color:var(--mut);margin-top:14px}
 .lib .card{opacity:.45}
 .sug{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
@@ -224,15 +224,39 @@ function all(v){const w=document.createElement("div");w.className="card";
   const n=document.createElement("button");n.className="b d";n.textContent="Nouvelle journée (tout effacer)";
   n.onclick=()=>{if(!n.dataset.a){n.dataset.a=1;n.textContent="Confirmer : tout effacer";setTimeout(()=>{n.dataset.a="";n.textContent="Nouvelle journée (tout effacer)"},3500)}else{archive();S.b=S.b.map(()=>({}));S.m.perm=S.m.garde=false;S.m.date=new Date().toISOString().slice(0,10);save();day();render()}};
   const ar=document.createElement("button");ar.className="b";ar.textContent="Archiver la journée";ar.onclick=()=>{ar.textContent=archive()?"Archivée ✓":"Rien à archiver";nav()};const pr=document.createElement("button");pr.className="b p";pr.textContent="Aperçu / Imprimer la fiche";pr.onclick=()=>{view="fiche";render()};bar.append(pr,ar,n);v.appendChild(bar)}
-function recap(sn){sn=sn||S;const m=sn.m;let o=`PASSATION RÉANIMATION – ${m.date}${m.perm?" – Permanence":""}${m.garde?" – Garde":""}\nMédecin : ${m.med||"—"} | IDE : ${m.ide||"—"}\n`;
-  sn.b.forEach((b,i)=>{o+=`\n=== LIT ${i+1} ===\n`;if(b.libre){o+="Lit libre\n";return}
-    SECS.forEach(([t,fs])=>{const p=fs.filter(d=>d[0]!=="libre"&&b[d[0]]).map(d=>d[2]==="c"?d[1]:`${d[1]} : ${b[d[0]]}`);if(p.length)o+=`${t} – ${p.join(" ; ")}\n`})});
-  return o}
-function txt(v,tx){const t=document.createElement("textarea");t.className="out";t.readOnly=true;t.value=tx||recap();v.appendChild(t);
+function cl(s){return String(s==null?"":s).replace(/^[\s;,]+|[\s;,]+$/g,"")}
+function recapBed(b){
+  const g=k=>cl(b[k]),f=(l,k)=>g(k)?(l?l+" "+g(k):g(k)):"",c=(l,k)=>b[k]?l:"";
+  const jr=g("jours").replace(/^j\s*/i,""),jt=g("atbj"),jat=/^\d+$/.test(jt)?"J"+jt:jt;
+  const line=(t,a)=>{a=a.filter(Boolean);return a.length?t+": "+a.join("; "):""};
+  return [
+    line("Identité",[[g("nom"),g("age")&&g("age")+" ans",g("poids")&&g("poids")+" kg",jr&&"J"+jr].filter(Boolean).join(", ")]),
+    line("ATCD",[g("atcd")]),line("Allergies",[g("allergies")]),line("DC",[g("dc")]),line("Problèmes",[g("prob")]),
+    line("Dispositifs",[f("VVC","vvc"),f("SU","su"),f("SNG","sng"),f("IOT/TC","iot")]),
+    line("Général",[f("EG","eg"),f("MC","mc"),f("MB","mb"),f("DSH","dsh")]),
+    line("Resp",[f("Mode","mode"),f("Méca","meca"),f("VT","vt"),f("FR","fr"),f("FiO2","fio2"),f("I/E","ie"),c("MV D","mvd"),c("MV G","mvg"),f("Râles","rales")]),
+    line("Hémodyn",[c("Stable","stable"),c("Instable","instable"),f("PA","pa"),f("FC","fc"),c("Amine","amine"),g("amp"),c("TRC<3","trc")]),
+    line("Neuro",[c("Sédation","sed"),g("sedp"),f("GCS","gcs"),f("RASS","rass"),f("Pupilles","pup"),c("Déficit","def")]),
+    line("Néphro",[f("Diurèse","diu"),f("Gly","gly"),f("Urée","uree"),f("Créat","creat"),f("Na","na"),f("K","k"),f("Cl","cl"),f("Ca","ca"),f("Mg","mg")]),
+    line("Infectieux",[f("T°","temp"),f("NB","nb"),f("PN","pn"),f("CRP","crp"),f("PCT","pct"),f("Bactério","bact")]),
+    line("Autres",[g("autres")]),line("Para",[g("para")]),line("TTT",[g("ttt")]),
+    line("ATB",[(g("atb")||jat)&&[g("atb"),jat].filter(Boolean).join(" "),f("Anticoag","ac"),c("IPP","ipp"),c("Nutrition","nut"),c("LATA","lata")]),
+    line("À faire",[g("todo")]),line("Évol",[g("evol")])
+  ].filter(Boolean)}
+function recap(sn){sn=sn||S;const m=sn.m;
+  const hd=["PASSATION RÉANIMATION"+(m.date?" – "+m.date:"")+(m.perm?" – Permanence":"")+(m.garde?" – Garde":""),[m.med&&"Médecin: "+m.med,m.ide&&"IDE: "+m.ide].filter(Boolean).join(" | ")].filter(Boolean);
+  let o=hd.join("\n")+"\n";
+  const vide=[];
+  sn.b.forEach((b,i)=>{if(b.libre){o+="\nLIT "+(i+1)+"\nLit libre\n";return}const l=recapBed(b);if(!l.length){vide.push(i+1);return}o+="\nLIT "+(i+1)+"\n"+l.join("\n")+"\n"});
+  if(vide.length)o+="\nLits non renseignés: "+vide.join(", ")+"\n";
+  return o.trim()+"\n"}
+function txt(v,tx){
   const bar=document.createElement("div");bar.className="bar";
+  const t=document.createElement("textarea");t.className="out";t.value=tx||recap();
   const c=document.createElement("button");c.className="b p";c.textContent="Copier le récap";
   c.onclick=async()=>{try{await navigator.clipboard.writeText(t.value);c.textContent="Copié ✓"}catch(e){t.select();c.textContent="Sélectionné : copiez manuellement"}};
-  bar.appendChild(c);v.appendChild(bar)}
+  bar.appendChild(c);v.appendChild(bar);v.appendChild(t);
+  const fit=()=>{t.style.height="auto";t.style.height=(t.scrollHeight+6)+"px"};fit();setTimeout(fit,50);t.oninput=fit}
 let hi=null,confirmDel=-1;
 function has(b){return Object.keys(b).some(k=>b[k]&&k!=="libre")}
 function archive(){if(!S.b.some(has))return false;S.h.push(JSON.parse(JSON.stringify({m:S.m,b:S.b,ts:Date.now()})));purgeOld();S.h=S.h.slice(-90);save();return true}
