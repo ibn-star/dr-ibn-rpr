@@ -70,6 +70,17 @@ textarea.out{min-height:240px;overflow:hidden;resize:none;font:13px/1.45 ui-mono
 .ov{position:fixed;inset:0;background:var(--bg);z-index:70;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 20px;overflow:auto}
 .ov .in{max-width:420px;margin:0 auto}#lock{z-index:80}
 .ov input{margin:6px 0}
+#lock{background:linear-gradient(165deg,#2a0f3a 0%,#4b1f6e 55%,#8a2257 100%);color:#fff;text-align:center}
+#lock::before{content:"";position:absolute;inset:0;background:url(icon-512.png) center 34%/min(92vw,520px) no-repeat;opacity:.2;pointer-events:none}
+#lock .in{position:relative;padding-top:9vh}
+#lock h1{font-size:28px;margin:0 0 14px;color:#f3d675;text-shadow:0 2px 8px rgba(0,0,0,.35)}
+#lock .lw{font-size:15px;line-height:1.5;margin:0 0 10px;color:#fff}
+#lock .lw2{font-size:14px;margin:0 0 14px;color:#f3d675}
+#lock input{background:rgba(255,255,255,.96);color:#21182b;border:2px solid #d4a017;text-align:center;font-size:18px;padding:11px;border-radius:12px;margin-top:4px}
+#lock .bar{justify-content:center}
+#lock .b.p{background:#d4a017;color:#2a0f3a;border-color:#d4a017;font-weight:700;font-size:16px;padding:10px 26px}
+#lock .note{color:#ffd1d9;min-height:1.2em}
+#lock .lfoot{margin-top:40px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.65)}
 </style>
 </head>
 <body>
@@ -83,7 +94,13 @@ textarea.out{min-height:240px;overflow:hidden;resize:none;font:13px/1.45 ui-mono
 <p class="note" id="lic"></p>
 <div id="upd" hidden><span>Une nouvelle version est disponible.</span><button id="updbtn">Mettre à jour</button></div>
 <div id="gate" hidden><div class="in"><h1>Dr IBN RPR – abonnement requis</h1><p id="gtxt"></p><label class="f">Code d’activation<input type="text" id="gcode" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="bar"><button class="b p" id="gok">Activer</button><button class="b" id="gbk">Sauvegarder mes données</button></div><p class="note" id="gmsg"></p></div></div>
-<div id="lock" class="ov" hidden><div class="in"><h1>🔒 Dr IBN RPR</h1><p>Saisissez votre code d’accès.</p><input type="password" id="lcode" autocomplete="current-password"><div class="bar"><button class="b p" id="lok">Déverrouiller</button></div><p class="note" id="lerr"></p></div></div>
+<div id="lock" class="ov" hidden><div class="in">
+<h1 id="lhi">Bienvenue, Docteur</h1>
+<p class="lw">Bienvenue dans <b>Dr IBN RPR</b>, votre compagnon de passation en réanimation. Prenez un instant pour explorer : suggestions rapides, dictée vocale, récap prêt à copier et aperçu de la fiche vous attendent.</p>
+<p class="lw2">Saisissez votre code d’accès pour retrouver vos patients.</p>
+<input type="password" id="lcode" autocomplete="current-password" placeholder="Code d’accès">
+<div class="bar"><button class="b p" id="lok">Entrer 🔓</button></div><p class="note" id="lerr"></p>
+<p class="lfoot">Resuscitation Patient Recap</p></div></div>
 <div id="ask" class="ov" hidden><div class="in"><p id="atxt"></p><input type="password" id="acode" autocomplete="off"><div class="bar"><button class="b p" id="aok">Valider</button><button class="b" id="ano">Annuler</button></div></div></div>
 <div id="micw" class="ov" hidden><div class="in"><h1>Dictée vocale</h1><p>La dictée utilise le service de reconnaissance vocale de votre navigateur (Google sur Android, Apple sur iPhone) : <b>l’enregistrement audio est envoyé sur Internet</b> pour être transcrit.</p><p>Ne dictez ni nom, ni information permettant d’identifier un patient. Sans connexion, utilisez le micro du clavier.</p><div class="bar"><button class="b p" id="micok">Dicter quand même</button><button class="b" id="micno">Annuler</button></div></div></div>
 <script>
@@ -393,7 +410,7 @@ function disableProt(){try{localStorage.setItem(KEY,JSON.stringify(S));localStor
 function purgeOld(){const d=Number(cfg.purge);if(!d||!S.h)return;const lim=Date.now()-d*864e5,n=S.h.length;S.h=S.h.filter(e=>{const t=e.ts||Date.parse(e.m&&e.m.date)||Date.now();return t>=lim});if(S.h.length!==n)save()}
 /* écrans */
 function askCode(msg){return new Promise(res=>{$("atxt").textContent=msg;$("acode").value="";$("ask").hidden=false;setTimeout(()=>$("acode").focus(),50);const done=v=>{$("ask").hidden=true;$("aok").onclick=$("ano").onclick=null;res(v)};$("aok").onclick=()=>done($("acode").value||null);$("ano").onclick=()=>done(null)})}
-function showLock(msg){if(rec){try{rec.stop()}catch(e){}}$("view").innerHTML="";$("nav").innerHTML="";$("day").innerHTML="";$("lerr").textContent=msg||"";$("lcode").value="";$("lock").hidden=false;setTimeout(()=>$("lcode").focus(),50)}
+function showLock(msg){const hr=new Date().getHours();$("lhi").textContent=(hr<12?"Bonjour":hr<18?"Bon après-midi":"Bonsoir")+", Docteur";if(rec){try{rec.stop()}catch(e){}}$("view").innerHTML="";$("nav").innerHTML="";$("day").innerHTML="";$("lerr").textContent=msg||"";$("lcode").value="";$("lock").hidden=false;setTimeout(()=>$("lcode").focus(),50)}
 async function lockNow(){if(!PROT||!CK)return;if(encT){clearTimeout(encT);await doEnc()}CK=null;S={m:{date:"",perm:false,garde:false,med:"",ide:""},b:Array.from({length:10},()=>({})),h:[],l:{}};cur=0;view="bed";showLock()}
 function fails(){try{return JSON.parse(localStorage.getItem("fiche-rea-f")||"{}")}catch(e){return{}}}
 async function unlock(){const f=fails(),now=Date.now();
